@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MeowStreets Lite
 // @namespace    acidicloki.meowstreets
-// @version      1.3.1
+// @version      1.4.0
 // @description  Strips MeowStreets down to a compact HUD, a clean nav, a command palette and hotkeys. Cosmetic only: never clicks or acts for you.
 // @match        https://meowstreets.com/*
 // @run-at       document-start
@@ -20,7 +20,7 @@
 
   // Pages shown in the nav. Anything else is one keystroke away in the palette (press / or Ctrl+K).
   const CORE = [
-    'Overview', 'Crimes', 'Cat Tree', 'Purrfessions', 'Education',
+    'Overview', 'Companion', 'Crimes', 'Cat Tree', 'Purrfessions', 'Education',
     'Heists', 'Purrse', 'Whiskers & Co.', 'Feline Bank', 'Crew', 'The Mews', 'Meowl',
   ];
   // Phone bottom bar (keep it to 5; the 6th slot is always "More").
@@ -28,7 +28,7 @@
 
   // Single-key hotkeys (ignored while typing in a box).
   const HOTKEYS = {
-    h: 'Overview', c: 'Crimes', g: 'Cat Tree', w: 'Purrfessions', e: 'Education',
+    h: 'Overview', a: 'Companion', c: 'Crimes', g: 'Cat Tree', w: 'Purrfessions', e: 'Education',
     i: 'Purrse', m: 'Whiskers & Co.', b: 'Feline Bank', t: 'Trading', x: 'Heists',
     r: 'Crew', n: 'The Mews', l: 'Meowl', j: 'Purrgatory', k: 'The Hiss List', p: 'Players',
   };
@@ -90,6 +90,17 @@
   /* Overview: remove the live street scene (the cat viewer) */
   html.msl-on .oc-frame, html.msl-on .oc-scene { display: none !important; }
   html.msl-on .oc-panel:not(:has(> :not(.oc-frame))) { display: none !important; }
+  /* Overview: companion card (the pet used to live inside the street scene we hide) */
+  #msl-pet { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 12px 14px; border-radius: var(--radius-card, 8px);
+    background: var(--ms-tarmac, #262b26); border: 1px solid var(--ms-line, #333); color: var(--ms-bone, #ddd); font: 14px/1.35 var(--font-body, system-ui); }
+  #msl-pet.is-due { border-color: var(--ms-lime, #8dbf3b); box-shadow: inset 4px 0 0 var(--ms-lime, #8dbf3b); }
+  #msl-pet .pi { font-size: 30px; line-height: 1; }
+  #msl-pet .pt { flex: 1; min-width: 0; }
+  #msl-pet .pt b { display: block; font-size: 15px; }
+  #msl-pet .pt span { color: var(--ms-smoke, #999); }
+  #msl-pet.is-due .pt span { color: var(--ms-lime, #8dbf3b); }
+  #msl-pet button { all: unset; cursor: pointer; padding: 9px 12px; border-radius: var(--radius-control, 6px); font-weight: 700; white-space: nowrap;
+    background: var(--ms-lime, #8dbf3b); color: #111; }
   /* Crimes: remove the walkable street picture (district tabs + crime list stay) */
   html.msl-on .cs-scene { display: none !important; }
 
@@ -223,6 +234,7 @@
   const txt = n => (n?.textContent || '').trim();
   const typing = e => { const t = e.target; return t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)); };
   const ICON = {
+    'Companion': '🐾',
     'Overview': '⌂', 'Crimes': '🗝', 'Cat Tree': '🏋', 'Purrfessions': '💼', 'Education': '🎓', 'Heists': '🎯',
     'Purrse': '🎒', 'Whiskers & Co.': '🛒', 'Feline Bank': '🏦', 'Crew': '👥', 'The Mews': '🔔', 'Meowl': '✉',
   };
@@ -363,6 +375,30 @@
       if (a.dataset.more) openPalette(); else go(a.dataset.page);
     });
     return nav;
+  }
+
+  // Mirrors the game's own (hidden) pet sprite + tag from the street scene into a visible card.
+  function updatePet() {
+    const card = document.getElementById('msl-pet');
+    const oc = currentPage() === 'Overview' && state.on ? $('.oc') : null;
+    if (!oc) { card?.remove(); return; }
+    const link = $('.oc-pet a[aria-label^="Companion"]');
+    const tag = txt($('.oc-pet .oc-tagbtn'));
+    const said = (link?.getAttribute('aria-label') || '').replace(/^Companion:\s*/, '');
+    let title = 'Companion', line;
+    if (link) {
+      if (tag) { title = tag; line = said; }
+      else { title = said || 'Companion'; line = 'Home and happy. Feed, play or send it on an errand.'; }
+    } else line = 'Not home right now: out on an errand, or not adopted yet.';
+    let c = card;
+    if (!c) {
+      c = el('div', { id: 'msl-pet' }, '<span class="pi">🐾</span><div class="pt"><b></b><span></span></div><button type="button">Open</button>');
+      c.querySelector('button').addEventListener('click', () => go('Companion'));
+    }
+    if (c.nextElementSibling !== oc) oc.parentElement.insertBefore(c, oc);
+    c.classList.toggle('is-due', !!tag);
+    $('.pt b', c).textContent = title;
+    $('.pt span', c).textContent = line;
   }
 
   function updateNav() {
@@ -517,11 +553,13 @@
   document.addEventListener('click', zapClick, true);
 
   // The game re-renders constantly over its websocket; refresh our mirror cheaply.
+  // Ignore changes we make ourselves, or every HUD repaint would trigger another one (a busy loop).
+  const ours = n => { const e = n && (n.nodeType === 1 ? n : n.parentElement); return !!e?.closest?.('#msl-hud,#msl-nav,#msl-pet,#msl-pal,#msl-toast'); };
   let queued = false;
-  const tick = () => { queued = false; if (!$('#msl-hud') && !mount()) return; updateHud(); updateNav(); };
+  const tick = () => { queued = false; if (!$('#msl-hud') && !mount()) return; updateHud(); updateNav(); updatePet(); };
   const schedule = () => { if (!queued) { queued = true; requestAnimationFrame(tick); } };
   const start = () => {
-    new MutationObserver(schedule).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'aria-valuenow', 'aria-label'] });
+    new MutationObserver(muts => { if (muts.some(m => !ours(m.target))) schedule(); }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'aria-valuenow', 'aria-label'] });
     let last = location.pathname;
     setInterval(() => { if (location.pathname !== last) { last = location.pathname; applyZaps(); } schedule(); }, 1000);
     schedule();

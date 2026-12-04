@@ -295,29 +295,60 @@ class MainActivity : Activity() {
         col.addView(head)
         col.addView(space(12))
 
+        // Companion gets the big button; everything else a compact grid.
+        col.addView(button("🐾  Companion", C.GREEN, 0xFF111111.toInt()).apply {
+            textSize = 17f
+            setTypeface(typeface, Typeface.BOLD)
+            minHeight = dp(52)
+            setOnClickListener { showGame("/companion") }
+        })
+        col.addView(space(8))
+        col.addView(linkGrid(listOf(
+            "Overview" to "/", "Crimes" to "/crimes", "Gym" to "/cat-tree",
+            "Items" to "/purrse", "Market" to "/whiskers", "Bank" to "/feline-bank",
+            "Crew" to "/crew", "Heists" to "/heists", "Mews" to "/mews",
+        )))
+        col.addView(space(12))
+
         if (m != null) {
             val money = NumberFormat.getIntegerInstance()
             col.addView(card().apply {
                 addView(row("Cash", "$" + money.format(m.cash), C.GREEN))
                 addView(row("Bank", "$" + money.format(m.bank), C.TEXT))
+                addView(gameLink("Open the Feline Bank", "/feline-bank"))
             })
             col.addView(space(10))
 
-            barCard(col, "Energy", m.energy, C.GREEN)
-            barCard(col, "Nerve", m.nerve, C.RED)
-            barCard(col, "Life", m.health, C.BLUE)
-            barCard(col, "Happy", m.happiness, C.GOLD)
+            barCard(col, "Energy", m.energy, C.GREEN, "Train at the Cat Tree" to "/cat-tree")
+            barCard(col, "Nerve", m.nerve, C.RED, "Do some crimes" to "/crimes")
+            barCard(col, "Life", m.health, C.BLUE, "Open the Purrse" to "/purrse")
+            barCard(col, "Happy", m.happiness, C.GOLD, "Go to the Hideout" to "/hideout")
 
             // status
             val status = card()
             status.addView(text("Status", 13f, C.MUTED, bold = true))
             status.addView(space(4))
             var any = false
-            m.jailUntil?.let { until -> any = true; status.addView(countdownRow("In Purrgatory", until, C.RED)) }
-            m.vetUntil?.let { until -> any = true; status.addView(countdownRow("At the vet", until, C.RED)) }
-            m.busy?.let { b -> any = true; status.addView(text(b, 14f, C.GOLD)) }
+            m.jailUntil?.let { until ->
+                any = true
+                status.addView(countdownRow("In Purrgatory", until, C.RED))
+                status.addView(gameLink("Open Purrgatory", "/purrgatory"))
+            }
+            m.vetUntil?.let { until ->
+                any = true
+                status.addView(countdownRow("At the vet", until, C.RED))
+                status.addView(gameLink("Use a vet pass (Purrse)", "/purrse"))
+            }
+            m.busy?.let { b ->
+                any = true
+                status.addView(text(b, 14f, C.GOLD))
+                if (b.contains("heist", ignoreCase = true)) status.addView(gameLink("Open Heists", "/heists"))
+            }
             if (!any) status.addView(text("Free to act", 14f, C.GREEN))
-            if (m.mewsUnread > 0) status.addView(row("Unread Mews", m.mewsUnread.toString(), C.BLUE))
+            if (m.mewsUnread > 0) {
+                status.addView(row("Unread Mews", m.mewsUnread.toString(), C.BLUE))
+                status.addView(gameLink("Read the Mews", "/mews"))
+            }
             col.addView(status)
             col.addView(space(10))
 
@@ -326,6 +357,7 @@ class MainActivity : Activity() {
                 cd.addView(text("Cooldowns", 13f, C.MUTED, bold = true))
                 cd.addView(space(4))
                 m.cooldowns.sortedBy { it.until }.forEach { cd.addView(countdownRow(it.label, it.until, C.TEXT)) }
+                cd.addView(gameLink("Open the Purrse", "/purrse"))
                 col.addView(cd)
                 col.addView(space(10))
             }
@@ -334,19 +366,21 @@ class MainActivity : Activity() {
         // alerts
         val al = card()
         al.addView(text("Alerts", 13f, C.MUTED, bold = true))
-        for (w in Watched.values()) {
+        for (k in Kind.values()) {
             al.addView(Switch(this).apply {
-                text = "Tell me when ${w.label.lowercase()} is full"
+                text = k.label
                 setTextColor(C.TEXT)
                 textSize = 15f
-                isChecked = Prefs.alertOn(this@MainActivity, w.key)
+                isChecked = Prefs.alertOn(this@MainActivity, k.key)
                 setPadding(0, dp(8), 0, dp(8))
                 setOnCheckedChangeListener { _, on ->
-                    Prefs.setAlert(this@MainActivity, w.key, on)
+                    Prefs.setAlert(this@MainActivity, k.key, on)
                     me?.let { Alerts.schedule(applicationContext, it) }
+                    Alerts.scheduleTimers(applicationContext, Prefs.timers(applicationContext))
                 }
             })
         }
+        al.addView(text("Heist alerts come from the 15-minute check, so they can be a few minutes behind.", 12f, C.MUTED))
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -394,7 +428,7 @@ class MainActivity : Activity() {
         tickers.forEach { it() }
     }
 
-    private fun barCard(col: LinearLayout, label: String, b: Bar, color: Int) {
+    private fun barCard(col: LinearLayout, label: String, b: Bar, color: Int, link: Pair<String, String>) {
         val c = card()
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         top.addView(text(label, 16f, C.TEXT, bold = true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -425,6 +459,7 @@ class MainActivity : Activity() {
             }
             eta.setTextColor(if (b.isFull || (at != null && left <= 0)) C.GREEN else C.MUTED)
         }
+        c.addView(gameLink(link.first, link.second))
         col.addView(c)
         col.addView(space(10))
     }
@@ -540,6 +575,33 @@ class MainActivity : Activity() {
         background = box(fill, if (fill == C.GREEN) fill else C.LINE)
         setPadding(dp(16), dp(10), dp(16), dp(10))
         minHeight = dp(44)
+    }
+
+    /** A small button that opens [path] in the Game tab. */
+    private fun gameLink(label: String, path: String) = TextView(this).apply {
+        text = "$label  ›"
+        textSize = 14f
+        setTypeface(typeface, Typeface.BOLD)
+        setTextColor(C.GREEN)
+        setPadding(0, dp(10), 0, dp(2))
+        setOnClickListener { showGame(path) }
+    }
+
+    private fun linkGrid(links: List<Pair<String, String>>, columns: Int = 3): View {
+        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        for (rowLinks in links.chunked(columns)) {
+            val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for ((i, l) in rowLinks.withIndex()) {
+                val b = button(l.first, C.CARD, C.TEXT).apply {
+                    textSize = 14f
+                    setPadding(dp(4), dp(8), dp(4), dp(8))
+                    setOnClickListener { showGame(l.second) }
+                }
+                r.addView(b, LinearLayout.LayoutParams(0, dp(46), 1f).apply { if (i > 0) marginStart = dp(6) })
+            }
+            grid.addView(r, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) })
+        }
+        return grid
     }
 
     private fun space(h: Int) = View(this).apply {

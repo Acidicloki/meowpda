@@ -28,6 +28,19 @@ object Prefs {
     fun alertOn(c: Context, bar: String) = p(c).getBoolean("alert_$bar", true)
     fun setAlert(c: Context, bar: String, on: Boolean) = p(c).edit().putBoolean("alert_$bar", on).apply()
 
+    /** Upcoming timers (jail, vet, cooldowns) from the last update, as JSON. */
+    fun timers(c: Context): List<Timer> = runCatching {
+        val arr = org.json.JSONArray(p(c).getString("timers", "[]"))
+        (0 until arr.length()).map { Timer.fromJson(arr.getJSONObject(it)) }
+    }.getOrDefault(emptyList())
+
+    fun setTimers(c: Context, list: List<Timer>) =
+        p(c).edit().putString("timers", org.json.JSONArray(list.map { it.toJson() }).toString()).apply()
+
+    /** The "busy" status line from the last update, to spot a heist ending. */
+    fun lastBusy(c: Context): String? = p(c).getString("busy", null)
+    fun setLastBusy(c: Context, v: String?) = p(c).edit().putString("busy", v).apply()
+
     /** Armed = we've seen this bar below full since the last alert, so the next "full" is worth telling you about. */
     fun armed(c: Context, bar: String) = p(c).getBoolean("armed_$bar", false)
     fun setArmed(c: Context, bar: String, v: Boolean) = p(c).edit().putBoolean("armed_$bar", v).apply()

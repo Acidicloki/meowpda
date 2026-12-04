@@ -30,5 +30,17 @@
         <receiver
             android:name=".AlarmReceiver"
             android:exported="false" />
+
+        <receiver
+            android:name=".BarsWidget"
+            android:exported="true"
+            android:label="MeowPDA bars">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/bars_widget" />
+        </receiver>
     </application>
 </manifest>

@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/w_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:maxLines="1"
+            android:text="MeowPDA"
+            android:textColor="#8DBF3B"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/w_updated"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text=""
+            android:textColor="#9A9A9A"
+            android:textSize="11sp" />
+    </LinearLayout>
+
+    <!-- Energy -->
+    <LinearLayout style="@style/WRow">
+        <TextView style="@style/WLabel" android:text="Energy" />
+        <TextView android:id="@+id/w_energy_eta" style="@style/WEta" />
+        <TextView android:id="@+id/w_energy_val" style="@style/WVal" />
+    </LinearLayout>
+    <ProgressBar
+        android:id="@+id/w_energy_bar"
+        style="@style/WBar"
+        android:progressTint="#8DBF3B" />
+
+    <!-- Nerve -->
+    <LinearLayout style="@style/WRow">
+        <TextView style="@style/WLabel" android:text="Nerve" />
+        <TextView android:id="@+id/w_nerve_eta" style="@style/WEta" />
+        <TextView android:id="@+id/w_nerve_val" style="@style/WVal" />
+    </LinearLayout>
+    <ProgressBar
+        android:id="@+id/w_nerve_bar"
+        style="@style/WBar"
+        android:progressTint="#E0473F" />
+
+    <!-- Life -->
+    <LinearLayout style="@style/WRow">
+        <TextView style="@style/WLabel" android:text="Life" />
+        <TextView android:id="@+id/w_life_eta" style="@style/WEta" />
+        <TextView android:id="@+id/w_life_val" style="@style/WVal" />
+    </LinearLayout>
+    <ProgressBar
+        android:id="@+id/w_life_bar"
+        style="@style/WBar"
+        android:progressTint="#5AA3E6" />
+
+    <!-- Happy -->
+    <LinearLayout style="@style/WRow">
+        <TextView style="@style/WLabel" android:text="Happy" />
+        <TextView android:id="@+id/w_happy_eta" style="@style/WEta" />
+        <TextView android:id="@+id/w_happy_val" style="@style/WVal" />
+    </LinearLayout>
+    <ProgressBar
+        android:id="@+id/w_happy_bar"
+        style="@style/WBar"
+        android:progressTint="#F0B429" />
+</LinearLayout>
