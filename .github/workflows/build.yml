@@ -1,0 +1,60 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Signing key
+        run: |
+          echo "KEYSTORE_PATH=$GITHUB_WORKSPACE/signing/meowpda.jks" >> "$GITHUB_ENV"
+          echo "KEYSTORE_PASSWORD=$(cat signing/password.txt)" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log; exit ${PIPESTATUS[0]}
+
+      - name: Share the build log on failure
+        if: failure()
+        run: |
+          git config user.name "meowpda-ci"; git config user.email "ci@users.noreply.github.com"
+          git checkout --orphan build-log
+          git rm -rf --cached . >/dev/null
+          tail -n 400 build.log > failure.log
+          git add -f failure.log
+          git commit -m "Build ${{ github.run_number }} failed"
+          git push -f origin build-log
+
+      - name: Collect APK
+        run: cp app/build/outputs/apk/release/app-release.apk MeowPDA.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MeowPDA
+          path: MeowPDA.apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: MeowPDA 1.0.${{ github.run_number }}
+          body: Install MeowPDA.apk on your phone. Updates install over the previous version.
+          files: MeowPDA.apk
+          make_latest: true
