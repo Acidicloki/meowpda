@@ -1,13 +1,14 @@
 // ==UserScript==
 // @name         MeowStreets Lite
 // @namespace    acidicloki.meowstreets
-// @version      1.4.0
+// @version      1.5.0
 // @description  Strips MeowStreets down to a compact HUD, a clean nav, a command palette and hotkeys. Cosmetic only: never clicks or acts for you.
 // @match        https://meowstreets.com/*
 // @run-at       document-start
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_addStyle
+// @grant        unsafeWindow
 // @noframes
 // ==/UserScript==
 
@@ -81,7 +82,7 @@
   html.msl-on:not(.msl-right) .content-grid { grid-template-columns: minmax(0,1fr) !important; }
 
   html.msl-on .app { display: block !important; }
-  html.msl-on .workspace { margin: 0 0 0 var(--msl-nav, 168px) !important; width: auto !important; padding-top: 58px; }
+  html.msl-on .workspace { margin: 0 0 0 var(--msl-nav, 168px) !important; width: auto !important; padding-top: var(--msl-hud-h, 58px); }
   /* full-width content; only <main> is capped, never the game's inner grid items (that collapsed them) */
   html.msl-on main { box-sizing: border-box; width: 100%; max-width: 1200px; margin-inline: auto; }
   html.msl-on .content-grid, html.msl-on .main-content { width: 100% !important; max-width: none !important; margin-inline: 0 !important; justify-self: stretch !important; }
@@ -101,6 +102,26 @@
   #msl-pet.is-due .pt span { color: var(--ms-lime, #8dbf3b); }
   #msl-pet button { all: unset; cursor: pointer; padding: 9px 12px; border-radius: var(--radius-control, 6px); font-weight: 700; white-space: nowrap;
     background: var(--ms-lime, #8dbf3b); color: #111; }
+  /* Crew job / heist: always say whether you're in one */
+  #msl-hud .chip.job { cursor: pointer; font: inherit; color: inherit; border: 1px solid var(--msl-accent, #8dbf3b); background: rgba(141,191,59,.12); }
+  #msl-hud .chip.job.is-run { border-color: var(--ms-gold, #f0b429); background: rgba(240,180,41,.12); }
+  #msl-hud .chip.job.is-warn { border-color: var(--ms-red, #e0473f); background: rgba(224,71,63,.14); }
+  #msl-jobs { margin: 0 0 12px; display: grid; gap: 8px; font: 14px/1.4 var(--font-body, system-ui); color: var(--ms-bone, #ddd); }
+  #msl-jobs .jb { padding: 12px 14px; border-radius: var(--radius-card, 8px); background: var(--ms-tarmac, #262626); border: 1px solid var(--ms-line, #333); }
+  #msl-jobs .jb.is-in { border-color: var(--msl-accent, #8dbf3b); box-shadow: inset 4px 0 0 var(--msl-accent, #8dbf3b); }
+  #msl-jobs .jb.is-run { border-color: var(--ms-gold, #f0b429); box-shadow: inset 4px 0 0 var(--ms-gold, #f0b429); }
+  #msl-jobs .jh { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  #msl-jobs .jh b { font-size: 15px; }
+  #msl-jobs .jh em { font-style: normal; color: var(--ms-smoke, #999); margin-left: auto; }
+  #msl-jobs .jl { color: var(--ms-smoke, #999); margin-top: 2px; }
+  #msl-jobs .jl.you { color: var(--ms-bone, #ddd); }
+  #msl-jobs .jl.warn { color: var(--ms-red, #e0473f); font-weight: 700; }
+  #msl-jobs ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+  #msl-jobs li { display: flex; gap: 8px; font-size: 13px; }
+  #msl-jobs li span { color: var(--ms-smoke, #999); min-width: 96px; }
+  #msl-jobs li.me { color: var(--msl-accent, #8dbf3b); font-weight: 700; }
+  #msl-jobs li .ok { margin-left: auto; color: var(--msl-accent, #8dbf3b); } #msl-jobs li .no { margin-left: auto; color: var(--ms-red, #e0473f); }
+  #msl-jobs button { all: unset; cursor: pointer; margin-top: 8px; color: var(--msl-accent, #8dbf3b); font-weight: 700; }
   /* Crimes: remove the walkable street picture (district tabs + crime list stay) */
   html.msl-on .cs-scene { display: none !important; }
 
@@ -210,7 +231,7 @@
     html.msl-on .workspace { margin: 0 !important; padding-bottom: 132px; }
     html.msl-on .right-column > .chat-panel { right: 0; left: 0; width: auto !important; bottom: calc(var(--msl-tab, 74px) + env(safe-area-inset-bottom)); max-height: 60vh; border-radius: 0; }
     #msl-nav a { padding: 4px 2px !important; }
-    html.msl-on .workspace { padding-top: 96px; }
+    html.msl-on .workspace { padding-top: var(--msl-hud-h, 96px); }
     #msl-hud { left: 0; height: auto; display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 6px 8px; padding: 6px 8px; overflow: visible; }
     #msl-hud .b { min-width: 0; font-size: 13px; gap: 5px; } #msl-hud .bar { height: 12px; border-radius: 6px; }
     #msl-hud .b .t { flex-direction: column; gap: 2px; align-items: flex-start; }
@@ -218,7 +239,7 @@
     #msl-hud .b .t b { font-size: 16px; } #msl-hud .hide-sm, #msl-hud .sp { display: none; }
     #msl-hud .chip[data-k=cash] { grid-column: span 2; order: -2; text-align: center; }
     #msl-hud button { order: -1; text-align: center; justify-self: stretch; }
-    #msl-hud .chip.bad { grid-column: 1 / -1; }
+    #msl-hud .chip.bad, #msl-hud .chip.job { grid-column: 1 / -1; }
   }
   @media (min-width: 761px) { #msl-nav { display: block !important; } #msl-nav .mob { display: none !important; } }
   /* the game styles every <nav>/<a>; keep ours compact */
@@ -283,9 +304,12 @@
       `<div class="chip" data-k="cash" title="Cash on hand / banked">$—</div>` +
       BARS.map(([k, c, , label]) => `<div class="b ${c}" data-k="${k}"><div class="t"><span>${label}</span><b>—</b></div><div class="bar"><i></i></div><small class="eta"></small></div>`).join('') +
       `<div class="chip hide-sm" data-k="lvl">Lv —</div><div class="chip bad" data-k="status" hidden></div><div class="chip hide-sm" data-k="chain" hidden></div>` +
+      `<button class="chip job" data-k="job" data-go="crew" hidden></button><button class="chip job" data-k="heist" data-go="heist" hidden></button>` +
       `<div class="sp"></div><span class="chip hide-sm" data-k="clock"></span>` +
       `<button data-a="pal" title="Go to… (/ or Ctrl+K)">⌕</button><button data-a="menu" title="Lite settings">⚙</button>`;
     hud.addEventListener('click', e => {
+      const g = e.target.closest('[data-go]')?.dataset.go;
+      if (g) return g === 'crew' ? goCrewJobs() : go('Heists');
       const a = e.target.closest('button')?.dataset.a;
       if (a === 'pal') openPalette();
       if (a === 'menu') openMenu();
@@ -378,6 +402,138 @@
   }
 
   // Mirrors the game's own (hidden) pet sprite + tag from the street scene into a visible card.
+  /* ---------- Live game state, read from the page's own memory (no extra requests) ---------- */
+  const pageEl = e => (e && e.wrappedJSObject) || e; // Firefox userscript sandbox → page object
+  let stateCache = { at: 0, data: null };
+  function gameState() {
+    if (Date.now() - stateCache.at < 1000) return stateCache.data;
+    stateCache.at = Date.now();
+    let found = null;
+    try {
+      const root = pageEl(document.getElementById('root'));
+      const key = root && Object.keys(root).find(k => k.startsWith('__reactContainer$'));
+      const host = key && root[key];
+      const stack = host ? [host.stateNode?.current || host] : [];
+      let n = 0;
+      while (stack.length && n++ < 8000) {
+        const f = stack.pop();
+        const d = f.memoizedProps && f.memoizedProps.data;
+        if (d && d.player && Array.isArray(d.heists)) { found = d; break; }
+        if (f.sibling) stack.push(f.sibling);
+        if (f.child) stack.push(f.child);
+      }
+    } catch { found = null; }
+    stateCache.data = found;
+    return found;
+  }
+
+  const dur = ms => {
+    if (!(ms > 0)) return 'now';
+    const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+    return h >= 24 ? `${Math.floor(h / 24)}d ${h % 24}h` : h ? `${h}h ${String(m).padStart(2, '0')}m` : m ? `${m}m ${String(s % 60).padStart(2, '0')}s` : `${s % 60}s`;
+  };
+  const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  // What crew job / public heist you're in right now, in plain words.
+  function myJobs(d) {
+    if (!d) return null;
+    const me = d.player?.id, now = Date.now();
+    const out = { crew: null, heist: null, inCrew: !!d.crew };
+    const jobs = d.crewJobs || [];
+    const job = jobs.find(j => j.id === d.activeJobId && j.id != null)
+      || jobs.find(j => (j.status === 'planning' || j.status === 'running') && (j.members || []).some(m => m.user_id === me));
+    if (job) {
+      const tier = (d.crewJobTiers || []).find(t => t.tier === job.tier) || {};
+      const members = job.members || [];
+      const max = job.maxMembers || tier.maxMembers || members.length;
+      const mine = members.find(m => m.user_id === me);
+      const title = r => (d.crewJobRoleTitle && d.crewJobRoleTitle[r]) || r || 'Seat';
+      const ready = members.filter(m => m.ready).length;
+      const running = job.status === 'running';
+      out.crew = {
+        name: job.name || tier.name || 'Crew job', tier: job.tier, running,
+        chip: running ? `🧰 Crew job: ${job.name || 'out'} · back in ${dur(job.ends_at - now)}`
+          : `🧰 Crew job: ${members.length}/${max} seats · ${ready} ready · ${dur(job.expires_at - now)} left`,
+        when: running ? `back in ${dur(job.ends_at - now)}` : `scrapped in ${dur(job.expires_at - now)} unless it launches`,
+        status: running ? 'Out on the job now' : `Planning · ${members.length} of ${max} seats taken · ${ready} of ${members.length} ready`,
+        you: mine ? `Your seat: ${title(mine.role)}` + (running ? '' : mine.ready ? ' · you are ready' : '') : '',
+        warn: !running && mine && !mine.ready ? 'You are not marked ready yet. Open the Jobs tab and tap Mark ready.' : '',
+        seats: members.map(m => ({ seat: title(m.role), name: m.name, me: m.user_id === me, ready: running ? null : !!m.ready })),
+        free: running ? 0 : Math.max(0, max - members.length),
+      };
+    }
+    const h = (d.heists || []).find(x => x.id === d.activeHeistId && x.id != null);
+    if (h) {
+      const roles = d.roles || [];
+      const roleName = id => roles.find(r => r.id === id)?.name || id || 'Role';
+      const members = h.members || [];
+      const mine = members.find(m => m.user_id === me);
+      const missing = roles.filter(r => !members.some(m => m.role === r.id)).map(r => r.name);
+      const running = h.status === 'running';
+      out.heist = {
+        name: h.name || 'Heist', running,
+        chip: running ? `🎯 Heist: ${h.name || 'underway'} · underway${h.ends_at ? ' · back in ' + dur(h.ends_at - now) : ''}`
+          : `🎯 Heist: ${members.length}/${roles.length || 3} · ${h.expires_at ? 'closes in ' + dur(h.expires_at - now) : 'recruiting'}`,
+        status: running ? 'Underway. Wait for the clowder to come back.' : `Recruiting · ${members.length} of ${roles.length || 3} roles filled`,
+        when: running ? (h.ends_at ? `back in ${dur(h.ends_at - now)}` : '') : (h.expires_at ? `closes in ${dur(h.expires_at - now)}` : ''),
+        you: mine ? `Your role: ${roleName(mine.role)}` : '',
+        warn: !running && missing.length ? `Still needs: ${missing.join(', ')}` : '',
+        seats: members.map(m => ({ seat: roleName(m.role), name: m.name, me: m.user_id === me, ready: null })),
+        free: 0,
+      };
+    }
+    return out;
+  }
+
+  function goCrewJobs() {
+    try { sessionStorage.setItem('ms:crew-tab', 'jobs'); } catch {}
+    go('Crew');
+  }
+
+  function updateJobs() {
+    const hud = $('#msl-hud'); if (!hud) return;
+    const j = state.on ? myJobs(gameState()) : null;
+    for (const [k, info] of [['job', j?.crew], ['heist', j?.heist]]) {
+      const chip = $(`[data-k=${k}]`, hud);
+      if (!chip) continue;
+      chip.hidden = !info;
+      if (info) {
+        if (chip.textContent !== info.chip) chip.textContent = info.chip;
+        chip.classList.toggle('is-run', !!info.running);
+        chip.classList.toggle('is-warn', !!info.warn && k === 'job');
+        chip.title = [info.status, info.you, info.warn].filter(Boolean).join('\n');
+      }
+    }
+    document.documentElement.style.setProperty('--msl-hud-h', hud.offsetHeight + 'px');
+
+    // Status panel on Overview, Crew and Heists
+    const page = currentPage();
+    const show = j && ['Overview', 'Crew', 'Heists'].includes(page);
+    let box = document.getElementById('msl-jobs');
+    const grid = show ? $('.content-grid') : null;
+    if (!grid) { box?.remove(); return; }
+    const block = (info, kind) => {
+      if (!info) return '';
+      const cls = info.running ? 'is-run' : 'is-in';
+      return `<div class="jb ${cls}"><div class="jh"><b>${kind === 'crew' ? '🧰 Crew job' : '🎯 Public heist'}: ${esc(info.name)}</b><em>${esc(info.when)}</em></div>
+        <div class="jl">${esc(info.status)}</div>${info.you ? `<div class="jl you">${esc(info.you)}</div>` : ''}${info.warn ? `<div class="jl warn">${esc(info.warn)}</div>` : ''}
+        <ul>${info.seats.map(m => `<li class="${m.me ? 'me' : ''}"><span>${esc(m.seat)}</span>${esc(m.name)}${m.me ? ' (you)' : ''}${m.ready === null ? '' : m.ready ? '<i class="ok">ready</i>' : '<i class="no">not ready</i>'}</li>`).join('')}
+        ${info.free ? `<li><span>${info.free} free seat${info.free > 1 ? 's' : ''}</span>waiting for cats</li>` : ''}</ul>
+        <button type="button" data-go="${kind}">${kind === 'crew' ? 'Open crew jobs ›' : 'Open Heists ›'}</button></div>`;
+    };
+    let html = block(j.crew, 'crew') + block(j.heist, 'heist');
+    if (!html) {
+      if (page === 'Overview') { box?.remove(); return; } // stay quiet on the home page when idle
+      html = `<div class="jb"><div class="jh"><b>You're not in a crew job or a heist right now.</b></div><div class="jl">${j.inCrew ? 'Join a seat from Crew → Jobs, or a clowder on the Heists page.' : 'You are not in a crew. Public heists are on the Heists page.'}</div></div>`;
+    }
+    if (!box) {
+      box = el('div', { id: 'msl-jobs' });
+      box.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) b.dataset.go === 'crew' ? goCrewJobs() : go('Heists'); });
+    }
+    if (box.nextElementSibling !== grid) grid.parentElement.insertBefore(box, grid);
+    if (box._html !== html) { box._html = html; box.innerHTML = html; }
+  }
+
   function updatePet() {
     const card = document.getElementById('msl-pet');
     const oc = currentPage() === 'Overview' && state.on ? $('.oc') : null;
@@ -554,9 +710,9 @@
 
   // The game re-renders constantly over its websocket; refresh our mirror cheaply.
   // Ignore changes we make ourselves, or every HUD repaint would trigger another one (a busy loop).
-  const ours = n => { const e = n && (n.nodeType === 1 ? n : n.parentElement); return !!e?.closest?.('#msl-hud,#msl-nav,#msl-pet,#msl-pal,#msl-toast'); };
+  const ours = n => { const e = n && (n.nodeType === 1 ? n : n.parentElement); return !!e?.closest?.('#msl-hud,#msl-nav,#msl-pet,#msl-pal,#msl-toast,#msl-jobs'); };
   let queued = false;
-  const tick = () => { queued = false; if (!$('#msl-hud') && !mount()) return; updateHud(); updateNav(); updatePet(); };
+  const tick = () => { queued = false; if (!$('#msl-hud') && !mount()) return; updateHud(); updateNav(); updatePet(); updateJobs(); };
   const schedule = () => { if (!queued) { queued = true; requestAnimationFrame(tick); } };
   const start = () => {
     new MutationObserver(muts => { if (muts.some(m => !ours(m.target))) schedule(); }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'aria-valuenow', 'aria-label'] });
