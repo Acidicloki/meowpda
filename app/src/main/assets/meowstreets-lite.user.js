@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         MeowStreets Lite
 // @namespace    acidicloki.meowstreets
-// @version      1.5.0
+// @version      1.5.1
 // @description  Strips MeowStreets down to a compact HUD, a clean nav, a command palette and hotkeys. Cosmetic only: never clicks or acts for you.
 // @match        https://meowstreets.com/*
 // @run-at       document-start
@@ -102,6 +102,8 @@
   #msl-pet.is-due .pt span { color: var(--ms-lime, #8dbf3b); }
   #msl-pet button { all: unset; cursor: pointer; padding: 9px 12px; border-radius: var(--radius-control, 6px); font-weight: 700; white-space: nowrap;
     background: var(--ms-lime, #8dbf3b); color: #111; }
+  #msl-hud [hidden], #msl-nav [hidden], #msl-jobs [hidden] { display: none !important; }
+  #msl-hud .chip.job { order: 10; text-align: left; white-space: normal; }
   /* Crew job / heist: always say whether you're in one */
   #msl-hud .chip.job { cursor: pointer; font: inherit; color: inherit; border: 1px solid var(--msl-accent, #8dbf3b); background: rgba(141,191,59,.12); }
   #msl-hud .chip.job.is-run { border-color: var(--ms-gold, #f0b429); background: rgba(240,180,41,.12); }
@@ -238,7 +240,7 @@
     #msl-hud .b .t span { font-size: 11px; font-weight: 500; color: #aab3a6; text-transform: uppercase; letter-spacing: .04em; }
     #msl-hud .b .t b { font-size: 16px; } #msl-hud .hide-sm, #msl-hud .sp { display: none; }
     #msl-hud .chip[data-k=cash] { grid-column: span 2; order: -2; text-align: center; }
-    #msl-hud button { order: -1; text-align: center; justify-self: stretch; }
+    #msl-hud button:not(.job) { order: -1; text-align: center; justify-self: stretch; }
     #msl-hud .chip.bad, #msl-hud .chip.job { grid-column: 1 / -1; }
   }
   @media (min-width: 761px) { #msl-nav { display: block !important; } #msl-nav .mob { display: none !important; } }
@@ -284,8 +286,10 @@
     const a = $(`.side-nav a[href="${CSS_ESC(PAGES[name] || '')}"]`);
     if (!a) return '';
     const extra = [...a.children].filter(c => c.tagName.toLowerCase() !== 'svg');
-    const t = extra.map(txt).join('').trim();
-    return t || (extra.length ? '•' : '');
+    if (!extra.length) return '';
+    const visible = extra.map(c => { const k = c.cloneNode(true); k.querySelectorAll('.sr-only').forEach(x => x.remove()); return k.classList?.contains('sr-only') ? '' : k.textContent; }).join(' ').trim();
+    const num = (visible || extra.map(txt).join(' ')).match(/\d[\d,]*\+?/);
+    return num ? num[0] : (visible && visible.length <= 3 ? visible : '•');
   }
 
   /* ------------------------------------------------------------------ *
@@ -538,14 +542,25 @@
     const card = document.getElementById('msl-pet');
     const oc = currentPage() === 'Overview' && state.on ? $('.oc') : null;
     if (!oc) { card?.remove(); return; }
-    const link = $('.oc-pet a[aria-label^="Companion"]');
-    const tag = txt($('.oc-pet .oc-tagbtn'));
-    const said = (link?.getAttribute('aria-label') || '').replace(/^Companion:\s*/, '');
-    let title = 'Companion', line;
-    if (link) {
-      if (tag) { title = tag; line = said; }
-      else { title = said || 'Companion'; line = 'Home and happy. Feed, play or send it on an errand.'; }
-    } else line = 'Not home right now: out on an errand, or not adopted yet.';
+    let title = 'Companion', line, tag = '';
+    const d = gameState();
+    if (d && 'companion' in d) {
+      const p = d.companion, nm = p?.name || 'Your companion';
+      if (!p) { title = 'No companion yet'; line = 'Adopt one on the Companion page. It brings back finds and bonuses.'; }
+      else if (p.back) { tag = 'back'; title = `${nm} is back`; line = 'With something in the bag. Open it to see what it found.'; }
+      else if (p.out) { title = `${nm} is out on an errand`; line = 'It will come back with a find.'; }
+      else if (p.hungry) { tag = 'hungry'; title = `${nm} is hungry`; line = 'It has not eaten today. Feed it to keep its loyalty up.'; }
+      else { title = `${nm} is home`; line = 'Fed and happy. Play, groom or send it on an errand.'; }
+    } else {
+      // fallback: the pet sprite hidden in the street scene
+      const link = $('.oc-pet a[aria-label^="Companion"]');
+      tag = txt($('.oc-pet .oc-tagbtn'));
+      const said = (link?.getAttribute('aria-label') || '').replace(/^Companion:\s*/, '');
+      if (link) {
+        if (tag) { title = tag; line = said; }
+        else { title = said || 'Companion'; line = 'Home and happy. Feed, play or send it on an errand.'; }
+      } else line = 'Not at home right now.';
+    }
     let c = card;
     if (!c) {
       c = el('div', { id: 'msl-pet' }, '<span class="pi">🐾</span><div class="pt"><b></b><span></span></div><button type="button">Open</button>');
